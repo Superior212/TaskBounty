@@ -79,3 +79,4 @@ export const getBestRpcEndpoint = async (endpoints: string[]) => {
 
   return working[0].endpoint;
 };
+

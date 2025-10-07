@@ -1,3 +1,4 @@
+import { useState } from "react";
 import {
   Card,
   CardContent,
@@ -5,11 +6,16 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { useTaskBounty } from "@/hooks/useTaskBounty";
-import { TaskStatus } from "@/contracts/TaskBounty";
-import { formatEther } from "viem";
+import {
+  Clock,
+  User,
+  DollarSign,
+  CheckCircle,
+  AlertCircle,
+} from "lucide-react";
 
 interface TaskCardProps {
   taskId: string;
@@ -19,9 +25,9 @@ interface TaskCardProps {
   status: number;
   title: string;
   description: string;
-  deadline: number;
+  deadline: string;
   userAddress?: string;
-  onAction?: () => void;
+  onAction: () => void;
 }
 
 export function TaskCard({
@@ -36,160 +42,190 @@ export function TaskCard({
   userAddress,
   onAction,
 }: TaskCardProps) {
-  const {
-    acceptTask,
-    submitTask,
-    approveAndPay,
-    releasePayment,
-    raiseDispute,
-    cancelTask,
-    getTaskStatusText,
-    formatEtherValue,
-  } = useTaskBounty();
+  const { acceptTask, submitTask, raiseDispute } = useTaskBounty();
+  const [isLoading, setIsLoading] = useState(false);
 
+  const getStatusInfo = (status: number) => {
+    switch (status) {
+      case 0:
+        return { text: "Open", variant: "default" as const, icon: Clock };
+      case 1:
+        return {
+          text: "In Progress",
+          variant: "secondary" as const,
+          icon: User,
+        };
+      case 2:
+        return {
+          text: "Completed",
+          variant: "default" as const,
+          icon: CheckCircle,
+        };
+      case 3:
+        return {
+          text: "Disputed",
+          variant: "destructive" as const,
+          icon: AlertCircle,
+        };
+      default:
+        return { text: "Unknown", variant: "outline" as const, icon: Clock };
+    }
+  };
+
+  const statusInfo = getStatusInfo(status);
+  const StatusIcon = statusInfo.icon;
+
+  const formatBounty = (bounty: string) => {
+    const ethValue = Number(bounty) / 1e18;
+    return `${ethValue.toFixed(4)} ETH`;
+  };
+
+  const formatDeadline = (deadline: string) => {
+    const deadlineDate = new Date(Number(deadline) * 1000);
+    const now = new Date();
+    const diffMs = deadlineDate.getTime() - now.getTime();
+    const diffDays = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
+
+    if (diffDays < 0) return "Expired";
+    if (diffDays === 0) return "Today";
+    if (diffDays === 1) return "Tomorrow";
+    return `${diffDays} days left`;
+  };
+
+  const isExpired = Number(deadline) * 1000 < Date.now();
   const isCreator = userAddress?.toLowerCase() === creator.toLowerCase();
   const isAssignee = userAddress?.toLowerCase() === assignee.toLowerCase();
-  const isDeadlinePassed = Date.now() / 1000 > Number(deadline);
+  const canAccept = status === 0 && !isCreator && !isAssignee && !isExpired;
+  const canComplete = status === 1 && isAssignee && !isExpired;
+  const canDispute =
+    (status === 1 || status === 2) && (isCreator || isAssignee) && !isExpired;
 
-  const getStatusColor = (status: number) => {
-    switch (status) {
-      case TaskStatus.Open:
-        return "bg-green-100 text-green-800";
-      case TaskStatus.InProgress:
-        return "bg-blue-100 text-blue-800";
-      case TaskStatus.Completed:
-        return "bg-yellow-100 text-yellow-800";
-      case TaskStatus.Disputed:
-        return "bg-red-100 text-red-800";
-      default:
-        return "bg-gray-100 text-gray-800";
-    }
-  };
-
-  const handleAction = async (action: () => Promise<any>) => {
+  const handleAccept = async () => {
+    if (!canAccept) return;
+    setIsLoading(true);
     try {
-      await action();
-      onAction?.();
+      await acceptTask(taskId);
+      onAction();
     } catch (error) {
-      console.error("Transaction failed:", error);
+      console.error("Failed to accept task:", error);
+    } finally {
+      setIsLoading(false);
     }
   };
 
-  const renderActionButton = () => {
-    if (status === TaskStatus.Open && !isCreator && !isAssignee) {
-      return (
-        <Button
-          onClick={() => handleAction(() => acceptTask(taskId))}
-          className="w-full">
-          Accept Task
-        </Button>
-      );
+  const handleComplete = async () => {
+    if (!canComplete) return;
+    setIsLoading(true);
+    try {
+      await submitTask(taskId);
+      onAction();
+    } catch (error) {
+      console.error("Failed to complete task:", error);
+    } finally {
+      setIsLoading(false);
     }
+  };
 
-    if (status === TaskStatus.InProgress && isAssignee) {
-      return (
-        <Button
-          onClick={() => handleAction(() => submitTask(taskId))}
-          className="w-full">
-          Submit Task
-        </Button>
-      );
+  const handleDispute = async () => {
+    if (!canDispute) return;
+    setIsLoading(true);
+    try {
+      await raiseDispute(taskId);
+      onAction();
+    } catch (error) {
+      console.error("Failed to dispute task:", error);
+    } finally {
+      setIsLoading(false);
     }
-
-    if (status === TaskStatus.Completed && isCreator) {
-      return (
-        <div className="flex gap-2">
-          <Button
-            onClick={() => handleAction(() => approveAndPay(taskId))}
-            className="flex-1">
-            Approve & Pay
-          </Button>
-          <Button
-            onClick={() => handleAction(() => raiseDispute(taskId))}
-            variant="destructive"
-            className="flex-1">
-            Raise Dispute
-          </Button>
-        </div>
-      );
-    }
-
-    if (status === TaskStatus.Open && isCreator) {
-      return (
-        <Button
-          onClick={() => handleAction(() => cancelTask(taskId))}
-          variant="destructive"
-          className="w-full">
-          Cancel Task
-        </Button>
-      );
-    }
-
-    if (status === TaskStatus.Completed && !isCreator && !isAssignee) {
-      return (
-        <Button
-          onClick={() => handleAction(() => releasePayment(taskId))}
-          className="w-full">
-          Release Payment
-        </Button>
-      );
-    }
-
-    return null;
   };
 
   return (
-    <Card className="w-full">
-      <CardHeader>
-        <div className="flex justify-between items-start">
-          <div>
-            <CardTitle className="text-lg">{title}</CardTitle>
-            <CardDescription className="mt-1">
-              Created by: {creator.slice(0, 6)}...{creator.slice(-4)}
+    <Card className="h-full flex flex-col">
+      <CardHeader className="pb-3">
+        <div className="flex items-start justify-between">
+          <div className="space-y-1">
+            <CardTitle className="text-lg line-clamp-2">{title}</CardTitle>
+            <CardDescription className="line-clamp-2">
+              {description}
             </CardDescription>
           </div>
-          <Badge className={getStatusColor(status)}>
-            {getTaskStatusText(status)}
+          <Badge
+            variant={statusInfo.variant}
+            className="ml-2 flex items-center gap-1">
+            <StatusIcon className="h-3 w-3" />
+            {statusInfo.text}
           </Badge>
         </div>
       </CardHeader>
-      <CardContent>
-        <div className="space-y-4">
-          <div>
-            <p className="text-sm text-gray-600 mb-2">{description}</p>
+
+      <CardContent className="flex-1 flex flex-col justify-between">
+        <div className="space-y-3">
+          <div className="flex items-center justify-between text-sm">
+            <span className="text-muted-foreground">Bounty:</span>
+            <span className="font-semibold flex items-center gap-1">
+              <DollarSign className="h-4 w-4" />
+              {formatBounty(bounty)}
+            </span>
           </div>
 
-          <div className="flex justify-between items-center">
-            <div>
-              <p className="text-sm font-medium">Bounty</p>
-              <p className="text-lg font-bold text-green-600">
-                {formatEtherValue(BigInt(bounty))} ETH
-              </p>
-            </div>
-            <div>
-              <p className="text-sm font-medium">Deadline</p>
-              <p className="text-sm text-gray-600">
-                {new Date(Number(deadline) * 1000).toLocaleDateString()}
-              </p>
-            </div>
+          <div className="flex items-center justify-between text-sm">
+            <span className="text-muted-foreground">Deadline:</span>
+            <span className={isExpired ? "text-red-500" : ""}>
+              {formatDeadline(deadline)}
+            </span>
           </div>
 
           {assignee !== "0x0000000000000000000000000000000000000000" && (
-            <div>
-              <p className="text-sm font-medium">Assignee</p>
-              <p className="text-sm text-gray-600">
+            <div className="text-sm">
+              <span className="text-muted-foreground">Assignee: </span>
+              <span className="font-mono text-xs">
                 {assignee.slice(0, 6)}...{assignee.slice(-4)}
-              </p>
+              </span>
+            </div>
+          )}
+        </div>
+
+        <div className="mt-4 space-y-2">
+          {canAccept && (
+            <Button
+              onClick={handleAccept}
+              disabled={isLoading}
+              className="w-full">
+              Accept Task
+            </Button>
+          )}
+
+          {canComplete && (
+            <Button
+              onClick={handleComplete}
+              disabled={isLoading}
+              className="w-full"
+              variant="default">
+              Mark Complete
+            </Button>
+          )}
+
+          {canDispute && (
+            <Button
+              onClick={handleDispute}
+              disabled={isLoading}
+              className="w-full"
+              variant="destructive">
+              Dispute
+            </Button>
+          )}
+
+          {isExpired && status === 0 && (
+            <div className="text-center text-sm text-red-500">
+              This task has expired
             </div>
           )}
 
-          {isDeadlinePassed && status === TaskStatus.Open && (
-            <div className="bg-red-50 border border-red-200 rounded-md p-2">
-              <p className="text-sm text-red-600">⚠️ Deadline has passed</p>
+          {!canAccept && !canComplete && !canDispute && !isExpired && (
+            <div className="text-center text-sm text-muted-foreground">
+              {isCreator ? "You created this task" : "No actions available"}
             </div>
           )}
-
-          {renderActionButton()}
         </div>
       </CardContent>
     </Card>

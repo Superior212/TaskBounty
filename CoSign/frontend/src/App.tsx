@@ -1,15 +1,10 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { WagmiProvider, createConfig, http } from "wagmi";
+import { WagmiProvider } from "wagmi";
 import { arbitrumSepolia } from "wagmi/chains";
-import { injected, metaMask, walletConnect } from "wagmi/connectors";
 import { RainbowKitProvider, getDefaultConfig } from "@rainbow-me/rainbowkit";
 import { arbitrumSepoliaTransport } from "./config/rpc";
 import { TaskList } from "./components/TaskList";
 import { StatsCard } from "./components/StatsCard";
-import { InitializeContract } from "./components/InitializeContract";
-import { ContractDebugger } from "./components/ContractDebugger";
-import { TransactionDebugger } from "./components/TransactionDebugger";
-import { ConnectionStatus } from "./components/ConnectionStatus";
 import { ConnectButton } from "@rainbow-me/rainbowkit";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -30,7 +25,6 @@ const config = getDefaultConfig({
   appName: "TaskBounty",
   projectId: "YOUR_PROJECT_ID", // Get from https://cloud.walletconnect.com
   chains: [arbitrumSepolia],
-  connectors: [injected, metaMask, walletConnect],
   transports: {
     [arbitrumSepolia.id]: arbitrumSepoliaTransport,
   },
@@ -85,18 +79,6 @@ function App() {
                     </div>
                   </CardContent>
                 </Card>
-
-                {/* Contract Initialization */}
-                <InitializeContract />
-
-                {/* Connection Status */}
-                <ConnectionStatus />
-
-                {/* Contract Debugger */}
-                <ContractDebugger />
-
-                {/* Transaction Debugger */}
-                <TransactionDebugger />
 
                 {/* Stats */}
                 <StatsCard />

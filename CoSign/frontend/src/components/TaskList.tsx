@@ -2,7 +2,6 @@ import { useState, useEffect } from "react";
 import { TaskCard } from "./TaskCard";
 import { CreateTaskDialog } from "./CreateTaskDialog";
 import { useTaskBounty } from "@/hooks/useTaskBounty";
-import { useAccount } from "wagmi";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { RefreshCw } from "lucide-react";
@@ -22,43 +21,41 @@ export function TaskList() {
 
     setLoading(true);
     try {
-      const taskPromises = [];
+      const tasks = [];
       const totalTasks = parseInt(taskCount);
 
       for (let i = 1; i <= totalTasks; i++) {
-        taskPromises.push(
-          getTask(i.toString()).then((result) => {
-            if (result.data) {
-              const [
-                creator,
-                bounty,
-                assignee,
-                status,
-                title,
-                description,
-                deadline,
-              ] = result.data;
-              return {
-                id: i.toString(),
-                creator,
-                bounty: bounty.toString(),
-                assignee,
-                status: Number(status),
-                title: title.toString(),
-                description: description.toString(),
-                deadline: deadline.toString(),
-              };
-            }
-            return null;
-          })
-        );
+        try {
+          const result = getTask(i.toString());
+          if (result.data) {
+            const [
+              creator,
+              bounty,
+              assignee,
+              status,
+              title,
+              description,
+              deadline,
+            ] = result.data;
+            tasks.push({
+              id: i.toString(),
+              creator,
+              bounty: bounty.toString(),
+              assignee,
+              status: Number(status),
+              title: title.toString(),
+              description: description.toString(),
+              deadline: deadline.toString(),
+            });
+          }
+        } catch (error) {
+          console.error(`Failed to load task ${i}:`, error);
+        }
       }
 
-      const taskResults = await Promise.all(taskPromises);
       setTasks(
-        taskResults.filter(
+        tasks.filter(
           (task) =>
-            task &&
             task.creator !== "0x0000000000000000000000000000000000000000"
         )
       );

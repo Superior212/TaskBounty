@@ -238,19 +238,19 @@ export const TASKBONUTY_ABI = [
   },
 ] as const;
 
-export enum TaskStatus {
-  Open = 0,
-  InProgress = 1,
-  Completed = 2,
-  Disputed = 3,
-}
+export const TaskStatus = {
+  Open: 0,
+  InProgress: 1,
+  Completed: 2,
+  Disputed: 3,
+} as const;
 
 export interface Task {
   id: string;
   creator: string;
   bounty: string;
   assignee: string;
-  status: TaskStatus;
+  status: (typeof TaskStatus)[keyof typeof TaskStatus];
   title: string;
   description: string;
   deadline: number;

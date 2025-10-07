@@ -1,12 +1,5 @@
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useTaskBounty } from "@/hooks/useTaskBounty";
-import { useAccount } from "wagmi";
 import { Users, DollarSign, TrendingUp, Award } from "lucide-react";
 
 export function StatsCard() {

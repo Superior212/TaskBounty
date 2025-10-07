@@ -15,3 +15,4 @@ export const testContractConnection = async () => {
     return false;
   }
 };
+
